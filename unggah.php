@@ -2,6 +2,8 @@
 include "auth.php";
 include "koneksi.php";
 
+$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
+
 $folderUpload = __DIR__ . "/uploads/";
 if (!is_dir($folderUpload)) {
     mkdir($folderUpload, 0755, true);   
@@ -32,8 +34,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if (move_uploaded_file($_FILES["berkas"]["tmp_name"], $folderUpload . $namaDisimpan)) {
                 $jenis = strtoupper($ekstensi);
                 $stmt = mysqli_prepare($koneksi,
-                    "INSERT INTO data (file, nama_file, jenis_file, deskripsi) VALUES (?, ?, ?, ?)");
-                mysqli_stmt_bind_param($stmt, "ssss", $namaDisimpan, $namaAsli, $jenis, $deskripsi);
+                    "INSERT INTO data (id_user, id_kategori, file, nama_file, jenis_file, deskripsi) VALUES (?, ?, ?, ?, ?, ?)");
+                $idUser = $_SESSION["id_user"] ?? null;
+                $idKategori = (int) ($_POST["id_kategori"] ?? 0);
+                if (!in_array($idKategori, array_map("intval", array_column($daftarKategori, "id_kategori")), true)) {
+                    $idKategori = null;   // tanpa kategori / nilai tidak valid
+                }
+                mysqli_stmt_bind_param($stmt, "iissss", $idUser, $idKategori, $namaDisimpan, $namaAsli, $jenis, $deskripsi);
                 mysqli_stmt_execute($stmt);
                 $idBaru = mysqli_insert_id($koneksi);
                 mysqli_stmt_close($stmt);
@@ -41,7 +48,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 // Versi pertama dokumen
                 catat_versi($koneksi, $idBaru, "v1.0", "Dokumen pertama kali diunggah", null, null, $namaDisimpan, $namaAsli);
 
-                catat_riwayat($koneksi, "Mengunggah dokumen: " . $namaAsli);
+                catat_riwayat($koneksi, "Mengunggah dokumen: " . $namaAsli, $idBaru);
 
                 header("Location: dokumen.php?status=sukses");
                 exit;
@@ -95,6 +102,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <!-- Informasi Nama File Terpilih -->
                     <div id="fileInfoDisplay" class="file-info-display" style="display: none;">
                         <span>📄 File terpilih: <strong id="selectedFileName"></strong></span>
+                    </div>
+
+                    <div class="form-group-full">
+                        <label for="id_kategori">Kategori</label>
+                        <select name="id_kategori" id="id_kategori" style="width:100%; padding:12px 14px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; background:#fff;">
+                            <option value="">-- Tanpa kategori --</option>
+                            <?php foreach ($daftarKategori as $k): ?>
+                                <option value="<?= (int) $k["id_kategori"] ?>"><?= htmlspecialchars($k["nama_kategori"]) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
 
                     <!-- Deskripsi Dokumen di Bagian Paling Bawah -->

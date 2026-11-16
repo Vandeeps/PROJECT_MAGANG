@@ -54,16 +54,23 @@ function format_waktu_indo($waktu) {
     return date("d", $t) . " " . $bulan[(int) date("n", $t)] . " " . date("Y, H:i", $t) . " WIB";
 }
 
-// Fungsi bantu: catat aktivitas ke tabel riwayat
-function catat_riwayat($koneksi, $aksi) {
-    // Awali dengan nama pengguna yang sedang login (jika ada)
-    $pelaku = $_SESSION["username"] ?? "";
-    if ($pelaku !== "") {
-        $aksi = "[" . $pelaku . "] " . $aksi;
+// Struktur sesuai ERD: pastikan kolom relasi ada (jika migrasi SQL belum dijalankan)
+function pastikan_kolom($koneksi, $tabel, $kolom, $definisi) {
+    $r = mysqli_query($koneksi, "SHOW COLUMNS FROM `$tabel` LIKE '$kolom'");
+    if ($r && mysqli_num_rows($r) === 0) {
+        mysqli_query($koneksi, "ALTER TABLE `$tabel` ADD COLUMN `$kolom` $definisi");
     }
+}
+pastikan_kolom($koneksi, "data", "id_user", "INT(10) NULL");
+pastikan_kolom($koneksi, "data", "id_kategori", "INT(5) NULL");
+pastikan_kolom($koneksi, "riwayat", "id_user", "INT(10) NULL");
+pastikan_kolom($koneksi, "riwayat", "id_data", "INT(5) NULL");
 
-    $stmt = mysqli_prepare($koneksi, "INSERT INTO riwayat (aksi) VALUES (?)");
-    mysqli_stmt_bind_param($stmt, "s", $aksi);
+// Fungsi bantu: catat aktivitas ke tabel riwayat (id_user diambil dari sesi, id_data opsional)
+function catat_riwayat($koneksi, $aksi, $id_data = null) {
+    $id_user = $_SESSION["id_user"] ?? null;
+    $stmt = mysqli_prepare($koneksi, "INSERT INTO riwayat (aksi, id_user, id_data) VALUES (?, ?, ?)");
+    mysqli_stmt_bind_param($stmt, "sii", $aksi, $id_user, $id_data);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 }

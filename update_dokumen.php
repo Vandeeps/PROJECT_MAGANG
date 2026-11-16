@@ -8,7 +8,7 @@ $ukuranMaks    = 10 * 1024 * 1024; // 10 MB
 
 $id = (int) ($_GET["id"] ?? $_POST["id"] ?? 0);
 
-$stmt = mysqli_prepare($koneksi, "SELECT id_data, waktu, file, nama_file, jenis_file, deskripsi FROM data WHERE id_data = ?");
+$stmt = mysqli_prepare($koneksi, "SELECT id_data, id_kategori, waktu, file, nama_file, jenis_file, deskripsi FROM data WHERE id_data = ?");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
 $dok = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -19,24 +19,37 @@ if (!$dok) {
     exit;
 }
 
-if (isset($_GET["aksi"]) && $_GET["aksi"] === "hapus_versi" && isset($_GET["id_versi"])) {
-    $idVersiHapus = (int) $_GET["id_versi"];
-    
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_versi" && csrf_valid($_POST["csrf"] ?? "")) {
+    $idVersiHapus = (int) ($_POST["id_versi"] ?? 0);
+
     $qV = mysqli_prepare($koneksi, "SELECT file, versi FROM versi_dokumen WHERE id_versi = ? AND id_data = ?");
     mysqli_stmt_bind_param($qV, "ii", $idVersiHapus, $id);
     mysqli_stmt_execute($qV);
-    $resV = mysqli_stmt_get_result($qV);
-    if ($rowV = mysqli_fetch_assoc($resV)) {
-        if (!empty($rowV["file"]) && $rowV["file"] !== $dok["file"]) {
-            @unlink($folderUpload . $rowV["file"]);
-        }
+    $rowV = mysqli_fetch_assoc(mysqli_stmt_get_result($qV));
+    mysqli_stmt_close($qV);
+
+    if ($rowV) {
         $delV = mysqli_prepare($koneksi, "DELETE FROM versi_dokumen WHERE id_versi = ?");
         mysqli_stmt_bind_param($delV, "i", $idVersiHapus);
         mysqli_stmt_execute($delV);
         mysqli_stmt_close($delV);
+
+        // File fisik hanya dihapus jika sudah tidak dipakai versi lain maupun dokumen aktif
+        // (versi hasil "ganti nama saja" memakai file yang sama dengan versi sebelumnya).
+        if (!empty($rowV["file"]) && $rowV["file"] !== $dok["file"]) {
+            $qRef = mysqli_prepare($koneksi, "SELECT COUNT(*) FROM versi_dokumen WHERE file = ?");
+            mysqli_stmt_bind_param($qRef, "s", $rowV["file"]);
+            mysqli_stmt_execute($qRef);
+            mysqli_stmt_bind_result($qRef, $masihDipakai);
+            mysqli_stmt_fetch($qRef);
+            mysqli_stmt_close($qRef);
+            if ($masihDipakai === 0 && is_file($folderUpload . $rowV["file"])) {
+                @unlink($folderUpload . $rowV["file"]);
+            }
+        }
+        catat_riwayat($koneksi, "Menghapus riwayat " . $rowV["versi"] . " dokumen: " . $dok["nama_file"], $id);
     }
-    mysqli_stmt_close($qV);
-    
+
     header("Location: update_dokumen.php?id=" . $id . "&status=hapus_versi_sukses");
     exit;
 }
@@ -44,6 +57,11 @@ if (isset($_GET["aksi"]) && $_GET["aksi"] === "hapus_versi" && isset($_GET["id_v
 $namaLama      = pathinfo($dok["nama_file"], PATHINFO_FILENAME);
 $ekstensiLama  = strtolower(pathinfo($dok["nama_file"], PATHINFO_EXTENSION));
 $deskripsiLama = trim($dok["deskripsi"]);
+$kategoriLama = $dok["id_kategori"] !== null ? (int) $dok["id_kategori"] : null;
+$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
+$idKategoriSah = array_map("intval", array_column($daftarKategori, "id_kategori"));
+$namaKategoriBaru = "";
+$isiKategori = $kategoriLama;
 
 $isiNama      = $namaLama;
 $isiUnggah    = "ya";
@@ -62,6 +80,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
     $isiNama      = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\:*?"<>|]/', "", $_POST["nama_dokumen"] ?? ""));
     $isiUnggah    = (($_POST["unggah_ulang"] ?? "tidak") === "ya") ? "ya" : "tidak";
     $isiDeskripsi = trim($_POST["deskripsi"] ?? "");
+    $isiKategori = (int) ($_POST["id_kategori"] ?? 0);
+    $isiKategori = in_array($isiKategori, $idKategoriSah, true) ? $isiKategori : null;
     $gantiFile    = ($isiUnggah === "ya");
 
     $ekstensiBaru = null;
@@ -91,8 +111,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
         $namaBerubah = ($isiNama !== $namaLama);
         $fileBerubah = $gantiFile;
         $deskBerubah = ($isiDeskripsi !== $deskripsiLama);
+        $kategoriBerubah = ($isiKategori !== $kategoriLama);
 
-        if (!$namaBerubah && !$fileBerubah && !$deskBerubah) {
+        if (!$namaBerubah && !$fileBerubah && !$deskBerubah && !$kategoriBerubah) {
             $pesanError = "Tidak ada perubahan yang perlu disimpan.";
         }
     }
@@ -126,12 +147,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
             if ($namaBerubah) $bagian[] = "mengubah nama dokumen menjadi \"" . $isiNama . "\"";
             if ($fileBerubah) $bagian[] = ($ekstensiBaru !== $ekstensiLama) ? "mengganti file" : "mengganti file dengan versi baru";
             if ($deskBerubah) $bagian[] = "memperbarui deskripsi";
+            if ($kategoriBerubah) {
+                $namaKat = "";
+                foreach ($daftarKategori as $k) { if ((int) $k["id_kategori"] === $isiKategori) $namaKat = $k["nama_kategori"]; }
+                $bagian[] = $isiKategori === null ? "menghapus kategori" : "mengubah kategori menjadi \"" . $namaKat . "\"";
+            }
             $keterangan = susun_kalimat($bagian);
 
-            $q = mysqli_prepare($koneksi, "SELECT COUNT(*) FROM versi_dokumen WHERE id_data = ?");
+            $q = mysqli_prepare($koneksi, "SELECT COUNT(*), COALESCE(MAX(CAST(SUBSTRING(versi, 4) AS UNSIGNED)), 0) FROM versi_dokumen WHERE id_data = ?");
             mysqli_stmt_bind_param($q, "i", $id);
             mysqli_stmt_execute($q);
-            mysqli_stmt_bind_result($q, $jumlahVersi);
+            mysqli_stmt_bind_result($q, $jumlahVersi, $minorTerbesar);
             mysqli_stmt_fetch($q);
             mysqli_stmt_close($q);
 
@@ -139,12 +165,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
             try {
                 if ($jumlahVersi === 0) {
                     catat_versi($koneksi, $id, "v1.0", "Dokumen pertama kali diunggah", "-", $dok["waktu"], $dok["file"], $dok["nama_file"]);
-                    $jumlahVersi = 1;
                 }
-                $versiBaru = "v1." . $jumlahVersi;
+                // Nomor berikutnya = minor terbesar + 1 (aman walau ada versi yang pernah dihapus)
+                $versiBaru = "v1." . ($minorTerbesar + 1);
 
-                $up = mysqli_prepare($koneksi, "UPDATE data SET file = ?, nama_file = ?, jenis_file = ?, deskripsi = ? WHERE id_data = ?");
-                mysqli_stmt_bind_param($up, "ssssi", $fileBaruDisk, $namaFileBaru, $jenisBaru, $isiDeskripsi, $id);
+                $up = mysqli_prepare($koneksi, "UPDATE data SET file = ?, nama_file = ?, jenis_file = ?, deskripsi = ?, id_kategori = ? WHERE id_data = ?");
+                mysqli_stmt_bind_param($up, "ssssii", $fileBaruDisk, $namaFileBaru, $jenisBaru, $isiDeskripsi, $isiKategori, $id);
                 mysqli_stmt_execute($up);
                 mysqli_stmt_close($up);
 
@@ -158,7 +184,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
             }
 
             if ($pesanError === "") {
-                catat_riwayat($koneksi, "Memperbarui dokumen: " . $namaFileBaru . " (" . $versiBaru . ")");
+                catat_riwayat($koneksi, "Memperbarui dokumen: " . $namaFileBaru . " (" . $versiBaru . ")", $id);
                 header("Location: dokumen.php?status=diperbarui&versi=" . urlencode($versiBaru));
                 exit;
             }
@@ -263,6 +289,16 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
                                 <input type="file" name="berkas" id="berkas" class="input-tersembunyi">
                                 <label for="berkas" class="pilih-file-link">Pilih File</label>
                             </div>
+                        </div>
+
+                        <div class="grup">
+                            <label class="judul-isian" for="id_kategori">Kategori</label>
+                            <select id="id_kategori" name="id_kategori" class="isian">
+                                <option value="">-- Tanpa kategori --</option>
+                                <?php foreach ($daftarKategori as $k): ?>
+                                    <option value="<?= (int) $k["id_kategori"] ?>" <?= ((int) $k["id_kategori"] === $isiKategori) ? "selected" : "" ?>><?= htmlspecialchars($k["nama_kategori"]) ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
 
                         <div class="grup">
@@ -374,7 +410,13 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
             <div class="hapus-warning-body">Tindakan ini akan menghapus catatan riwayat versi dokumen terkait secara permanen.<div class="hapus-warning-target" id="teksVersiHapus">-</div></div>
             <div class="modal-footer" style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button type="button" class="btn-modal-cancel" onclick="tutupKonfirmasiHapus()">Batal</button>
-                <a id="linkEksekusiHapus" href="#" class="btn-modal-danger">Ya, Hapus Permanen</a>
+                <form method="post" action="update_dokumen.php?id=<?= (int) $id ?>" style="display:inline; margin:0;">
+                    <input type="hidden" name="aksi" value="hapus_versi">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+                    <input type="hidden" name="id" value="<?= (int) $id ?>">
+                    <input type="hidden" name="id_versi" id="idVersiHapus" value="">
+                    <button type="submit" class="btn-modal-danger" style="border:none; cursor:pointer; font-family:inherit;">Ya, Hapus Permanen</button>
+                </form>
             </div>
         </div>
     </div>
@@ -397,7 +439,7 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
 
         function konfirmasiHapusVersi(idVersi, versi) {
             document.getElementById("teksVersiHapus").innerText = "Versi: " + versi;
-            document.getElementById("linkEksekusiHapus").href = "update_dokumen.php?id=<?= $id ?>&aksi=hapus_versi&id_versi=" + idVersi;
+            document.getElementById("idVersiHapus").value = idVersi;
             document.getElementById("modalHapusPeringatan").classList.add("active");
         }
         function tutupKonfirmasiHapus() { document.getElementById("modalHapusPeringatan").classList.remove("active"); }

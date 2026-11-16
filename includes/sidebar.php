@@ -14,7 +14,7 @@
                 <a href="unggah.php"><span>Unggah Baru</span></a>
             </li>
             <li class="<?= basename($_SERVER['PHP_SELF']) == 'histori.php' ? 'active' : '' ?>">
-                <a href="histori.php"><span>Histori</span></a>
+                <a href="histori.php"><span>History</span></a>
             </li>
         </ul>
     </div>

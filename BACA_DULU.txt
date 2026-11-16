@@ -1,0 +1,8 @@
+PERBAIKAN LENGKAP: ERD + HISTORY + KEAMANAN
+
+1. Salin semua file di zip ini ke folder proyek (timpa yang lama), pertahankan struktur folder
+   (css/, includes/).
+2. HAPUS setup_admin.php dari proyek (berbahaya).
+3. Database yang sudah berjalan: phpMyAdmin > database tlpro > tab SQL > tempel isi
+   migrasi_perbaikan.sql > Kirim. (Export dulu sebagai cadangan.)
+4. tlpro.sql HANYA untuk instalasi baru (database kosong).

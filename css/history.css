@@ -1,0 +1,89 @@
+/* Halaman History - Pusat Data Telkom Property
+   Memakai gaya bersama dari update.css (.kartu, .isian, .tombol, .tabel-versi). */
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 16px;
+    margin-bottom: 14px;
+}
+.filter-grid .lebar-2 { grid-column: span 2; }
+.filter-grid .judul-isian { font-size: 12px; margin-bottom: 6px; }
+.filter-grid .isian { padding: 10px 12px; }
+
+.filter-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.filter-footer .bantuan { margin: 0; }
+.filter-footer .aksi-filter { display: flex; gap: 10px; }
+
+/* Tabel aktivitas */
+.tabel-aktivitas td { vertical-align: middle; }
+.tabel-aktivitas .nama-user { font-weight: 700; }
+.tabel-aktivitas .tgl-utama { display: block; font-size: 12.5px; }
+.tabel-aktivitas .tgl-hari { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+.tabel-aktivitas .ket-teks { display: block; }
+.tabel-aktivitas .ket-sub { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+.tabel-aktivitas .ket-sub a { color: inherit; text-decoration: underline dotted; }
+.tabel-aktivitas .kosong { text-align: center; color: #94a3b8; padding: 28px 16px; }
+
+/* Badge aksi */
+.badge-aksi {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.badge-oranye { background: #fff1e6; color: #c2610c; }
+.badge-merah  { background: #fee2e2; color: #dc2626; }
+.badge-abu    { background: #eef2f7; color: #475569; }
+
+/* Pagination */
+.paging {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    font-size: 12.5px;
+    color: #64748b;
+}
+.paging-tombol { display: flex; gap: 6px; align-items: center; }
+.pg-btn {
+    min-width: 34px;
+    padding: 7px 12px;
+    text-align: center;
+    border: 1px solid var(--garis-form);
+    border-radius: 6px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.pg-btn:hover { background: #f1f5f9; }
+.pg-btn.aktif { background: var(--aksen); border-color: var(--aksen); color: #fff; }
+.pg-btn.mati { opacity: .45; pointer-events: none; }
+.pg-gap { color: #94a3b8; padding: 0 2px; }
+
+/* Mode gelap */
+body.dark-mode .tabel-aktivitas .tgl-hari,
+body.dark-mode .tabel-aktivitas .ket-sub { color: #9aa3af; }
+body.dark-mode .badge-oranye { background: #3b2a18; color: #fdba74; }
+body.dark-mode .badge-merah  { background: #3f1d1d; color: #fca5a5; }
+body.dark-mode .badge-abu    { background: #2a2f36; color: #cbd5e1; }
+body.dark-mode .pg-btn { background: #242424; color: #e0e0e0; border-color: #333; }
+body.dark-mode .pg-btn:hover { background: #2d2d2d; }
+body.dark-mode .pg-btn.aktif { background: var(--aksen); color: #fff; border-color: var(--aksen); }
+body.dark-mode .paging { color: #9aa3af; }
+
+@media (max-width: 900px) {
+    .filter-grid { grid-template-columns: repeat(2, 1fr); }
+}

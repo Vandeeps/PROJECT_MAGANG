@@ -6,14 +6,16 @@ $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpe
 $folderUpload  = __DIR__ . "/uploads/";
 
 // Proses Hapus Dokumen jika ada parameter aksi=hapus
-if (isset($_GET["aksi"]) && $_GET["aksi"] === "hapus" && isset($_GET["id"])) {
-    $idHapus = (int) $_GET["id"];
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus" && csrf_valid($_POST["csrf"] ?? "")) {
+    $idHapus = (int) ($_POST["id"] ?? 0);
+    $namaHapus = "ID " . $idHapus;
 
-    $qCek = mysqli_prepare($koneksi, "SELECT file FROM data WHERE id_data = ?");
+    $qCek = mysqli_prepare($koneksi, "SELECT file, nama_file FROM data WHERE id_data = ?");
     mysqli_stmt_bind_param($qCek, "i", $idHapus);
     mysqli_stmt_execute($qCek);
     $resCek = mysqli_stmt_get_result($qCek);
     if ($rowCek = mysqli_fetch_assoc($resCek)) {
+        $namaHapus = $rowCek["nama_file"];
         if (!empty($rowCek["file"]) && is_file($folderUpload . $rowCek["file"])) {
             @unlink($folderUpload . $rowCek["file"]);
         }
@@ -34,7 +36,7 @@ if (isset($_GET["aksi"]) && $_GET["aksi"] === "hapus" && isset($_GET["id"])) {
     mysqli_query($koneksi, "DELETE FROM versi_dokumen WHERE id_data = $idHapus");
     mysqli_query($koneksi, "DELETE FROM data WHERE id_data = $idHapus");
 
-    catat_riwayat($koneksi, "Menghapus dokumen ID: " . $idHapus);
+    catat_riwayat($koneksi, "Menghapus dokumen: " . $namaHapus);
 
     header("Location: dokumen.php?status=dihapus");
     exit;
@@ -45,7 +47,15 @@ $tanggalDari   = $_GET['tanggal_dari'] ?? '';
 $tanggalSampai = $_GET['tanggal_sampai'] ?? '';
 $tipeFile      = strtolower(trim($_GET['tipe_file'] ?? ''));
 
-$sql = "SELECT id_data, waktu, file, nama_file, jenis_file, deskripsi FROM data WHERE 1=1";
+$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
+$kategoriFilter = (int) ($_GET['id_kategori'] ?? 0);
+
+$sql = "SELECT data.id_data, data.waktu, data.file, data.nama_file, data.jenis_file, data.deskripsi,
+               kategori.nama_kategori, `user`.username AS pemilik
+        FROM data
+        LEFT JOIN kategori ON kategori.id_kategori = data.id_kategori
+        LEFT JOIN `user` ON `user`.id_user = data.id_user
+        WHERE 1=1";
 $params = [];
 $types  = "";
 
@@ -77,7 +87,13 @@ if ($tipeFile !== '') {
     $types  .= "sss";
 }
 
-$sql .= " ORDER BY waktu DESC";
+if ($kategoriFilter > 0) {
+    $sql .= " AND data.id_kategori = ?";
+    $params[] = $kategoriFilter;
+    $types  .= "i";
+}
+
+$sql .= " ORDER BY data.waktu DESC";
 
 $stmt = mysqli_prepare($koneksi, $sql);
 if (!empty($params)) {
@@ -133,14 +149,16 @@ $hasil = mysqli_stmt_get_result($stmt);
                             <tr>
                                 <th>Nama Dokumen</th>
                                 <th>Tipe</th>
+                                <th>Kategori</th>
                                 <th>Deskripsi</th>
                                 <th>Tanggal</th>
+                                <th>Pemilik</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (mysqli_num_rows($hasil) === 0): ?>
-                                <tr><td colspan="5" style="text-align: center;">Tidak ada dokumen yang ditemukan sesuai filter/pencarian.</td></tr>
+                                <tr><td colspan="7" style="text-align: center;">Tidak ada dokumen yang ditemukan sesuai filter/pencarian.</td></tr>
                             <?php else: while ($d = mysqli_fetch_assoc($hasil)): 
                                 $filePath = __DIR__ . "/uploads/" . $d["file"];
                                 $ukuranFormatted = "Tidak diketahui";
@@ -159,8 +177,10 @@ $hasil = mysqli_stmt_get_result($stmt);
                                 <tr>
                                     <td><?= htmlspecialchars($d["nama_file"]) ?></td>
                                     <td><?= htmlspecialchars($d["jenis_file"]) ?></td>
+                                    <td><?= htmlspecialchars($d["nama_kategori"] ?? "-") ?></td>
                                     <td><?= htmlspecialchars($deskripsiPendek !== "" ? $deskripsiPendek : "-") ?></td>
                                     <td><?= date("d/m/Y", strtotime($d["waktu"])) ?></td>
+                                    <td><?= htmlspecialchars($d["pemilik"] ?? "-") ?></td>
                                     <td>
                                         <div class="aksi-container" style="display: flex; gap: 6px; align-items: center;">
                                             <button type="button" class="btn-action btn-download" onclick="konfirmasiUnduh('uploads/<?= rawurlencode($d["file"]) ?>', '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Unduh</button>
@@ -213,6 +233,15 @@ $hasil = mysqli_stmt_get_result($stmt);
                             <option value="">-- Semua Ekstensi --</option>
                             <?php foreach ($ekstensiBoleh as $ekstensi): ?>
                                 <option value="<?= $ekstensi ?>" <?= ($tipeFile === $ekstensi) ? 'selected' : '' ?>><?= strtoupper($ekstensi) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label style="display: block; font-weight: 600; margin-bottom: 4px;">Kategori:</label>
+                        <select name="id_kategori" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                            <option value="">-- Semua Kategori --</option>
+                            <?php foreach ($daftarKategori as $k): ?>
+                                <option value="<?= (int) $k["id_kategori"] ?>" <?= ($kategoriFilter === (int) $k["id_kategori"]) ? 'selected' : '' ?>><?= htmlspecialchars($k["nama_kategori"]) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -272,7 +301,12 @@ $hasil = mysqli_stmt_get_result($stmt);
             </div>
             <div class="modal-footer" style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button type="button" class="btn-modal-cancel" onclick="tutupModalHapus()">Batal</button>
-                <a id="linkEksekusiHapus" href="#" class="btn-modal-danger">Ya, Hapus Permanen</a>
+                <form method="post" action="dokumen.php" style="display:inline; margin:0;">
+                    <input type="hidden" name="aksi" value="hapus">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+                    <input type="hidden" name="id" id="idHapusDokumen" value="">
+                    <button type="submit" class="btn-modal-danger" style="border:none; cursor:pointer; font-family:inherit;">Ya, Hapus Permanen</button>
+                </form>
             </div>
         </div>
     </div>
@@ -324,7 +358,7 @@ $hasil = mysqli_stmt_get_result($stmt);
 
         function bukaModalHapus(idData, namaFile) {
             document.getElementById("teksNamaFileHapus").innerText = namaFile;
-            document.getElementById("linkEksekusiHapus").href = "dokumen.php?aksi=hapus&id=" + idData;
+            document.getElementById("idHapusDokumen").value = idData;
             document.getElementById("modalHapusPeringatan").classList.add("active");
         }
         function tutupModalHapus() {
