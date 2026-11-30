@@ -2,6 +2,9 @@
 include "auth.php";
 include "koneksi.php";
 
+$idUserLogin = (int) ($_SESSION["id_user"] ?? 0);
+$isAdmin     = ($idUserLogin === 1);
+
 $folderUpload  = __DIR__ . "/uploads/";
 $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpeg"];
 $ukuranMaks    = 10 * 1024 * 1024; // 10 MB
@@ -20,6 +23,11 @@ if (!$dok) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_versi" && csrf_valid($_POST["csrf"] ?? "")) {
+    if (!$isAdmin) {
+        header("Location: update_dokumen.php?id=" . $id . "&status=ditolak");
+        exit;
+    }
+
     $idVersiHapus = (int) ($_POST["id_versi"] ?? 0);
 
     $qV = mysqli_prepare($koneksi, "SELECT file, versi FROM versi_dokumen WHERE id_versi = ? AND id_data = ?");
@@ -29,8 +37,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_v
     mysqli_stmt_close($qV);
 
     if ($rowV) {
-        $delV = mysqli_prepare($koneksi, "DELETE FROM versi_dokumen WHERE id_versi = ?");
-        mysqli_stmt_bind_param($delV, "i", $idVersiHapus);
+        $delV = mysqli_prepare($koneksi, "DELETE FROM versi_dokumen WHERE id_versi = ? AND id_data = ?");
+        mysqli_stmt_bind_param($delV, "ii", $idVersiHapus, $id);
         mysqli_stmt_execute($delV);
         mysqli_stmt_close($delV);
 
@@ -57,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_v
 $namaLama      = pathinfo($dok["nama_file"], PATHINFO_FILENAME);
 $ekstensiLama  = strtolower(pathinfo($dok["nama_file"], PATHINFO_EXTENSION));
 $deskripsiLama = trim($dok["deskripsi"]);
-$kategoriLama = $dok["id_kategori"] !== null ? (int) $dok["id_kategori"] : null;
+$kategoriLama  = $dok["id_kategori"] !== null ? (int) $dok["id_kategori"] : null;
 $daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
 $idKategoriSah = array_map("intval", array_column($daftarKategori, "id_kategori"));
 $namaKategoriBaru = "";
@@ -80,8 +88,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
     $isiNama      = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\:*?"<>|]/', "", $_POST["nama_dokumen"] ?? ""));
     $isiUnggah    = (($_POST["unggah_ulang"] ?? "tidak") === "ya") ? "ya" : "tidak";
     $isiDeskripsi = trim($_POST["deskripsi"] ?? "");
-    $isiKategori = (int) ($_POST["id_kategori"] ?? 0);
-    $isiKategori = in_array($isiKategori, $idKategoriSah, true) ? $isiKategori : null;
+    $isiKategori  = (int) ($_POST["id_kategori"] ?? 0);
+    $isiKategori  = in_array($isiKategori, $idKategoriSah, true) ? $isiKategori : null;
     $gantiFile    = ($isiUnggah === "ya");
 
     $ekstensiBaru = null;
@@ -108,9 +116,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
     }
 
     if ($pesanError === "") {
-        $namaBerubah = ($isiNama !== $namaLama);
-        $fileBerubah = $gantiFile;
-        $deskBerubah = ($isiDeskripsi !== $deskripsiLama);
+        $namaBerubah     = ($isiNama !== $namaLama);
+        $fileBerubah     = $gantiFile;
+        $deskBerubah     = ($isiDeskripsi !== $deskripsiLama);
         $kategoriBerubah = ($isiKategori !== $kategoriLama);
 
         if (!$namaBerubah && !$fileBerubah && !$deskBerubah && !$kategoriBerubah) {
@@ -222,27 +230,13 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
         "file" => $dok["file"], "nama_file" => $dok["nama_file"],
     ];
 }
+
+$pageTitle = "Update Dokumen – Pusat Data Telkom Property";
+$breadcrumb = 'Beranda / Perbarui';
+$extraStylesheets = ["css/update.css"];
+include "includes/header.php";
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Update Dokumen – Pusat Data Telkom Property</title>
-    <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
-    <link rel="stylesheet" href="css/update.css?v=<?php echo time(); ?>">
-</head>
-<body>
-
-    <div class="dashboard-container">
-        <!-- SIDEBAR DIMUAT DARI FOLDER INCLUDES -->
-        <?php include "includes/sidebar.php"; ?>
-
-        <main class="main-content">
-            <header class="main-header">
-                <button class="btn-toggle" onclick="toggleSidebar()">☰ Menu</button>
-                <span>Beranda / <a href="dokumen.php" class="crumb-link">Dokumen</a> / <strong>Update Dokumen</strong></span>
-            </header>
+<link rel="stylesheet" href="css/update.css">
 
             <div class="content-body">
                 <h1 class="page-title">Update Dokumen</h1>
@@ -251,6 +245,10 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
                 <?php if (($_GET["status"] ?? "") === "hapus_versi_sukses"): ?>
                     <div style="background:#ffebee;color:#c62828;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Riwayat versi berhasil dihapus.
+                    </div>
+                <?php elseif (($_GET["status"] ?? "") === "ditolak"): ?>
+                    <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
+                        Akses ditolak: hanya admin yang dapat menghapus riwayat versi.
                     </div>
                 <?php endif; ?>
 
@@ -357,7 +355,9 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
                                                 <?php endif; ?>
 
                                                 <?php if (!empty($v["id_versi"])): ?>
-                                                    <button type="button" class="btn-action btn-hapus" style="padding: 4px 8px; font-size: 12px;" onclick="konfirmasiHapusVersi(<?= (int) $v["id_versi"] ?>, '<?= htmlspecialchars($v["versi"], ENT_QUOTES) ?>')">Hapus</button>
+                                                    <?php if ($isAdmin): ?>
+                                                        <button type="button" class="btn-action btn-hapus" style="padding: 4px 8px; font-size: 12px;" onclick="konfirmasiHapusVersi(<?= (int) $v["id_versi"] ?>, '<?= htmlspecialchars($v["versi"], ENT_QUOTES) ?>')">Hapus</button>
+                                                    <?php endif; ?>
                                                 <?php else: ?>
                                                     <span style="color: #999; font-size: 12px; margin-left: 4px;">Utama</span>
                                                 <?php endif; ?>
@@ -404,6 +404,7 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
         </div>
     </div>
 
+    <?php if ($isAdmin): ?>
     <div id="modalHapusPeringatan" class="modal-overlay hapus-warning">
         <div class="modal-box hapus-warning-box">
             <div class="hapus-warning-header"><div class="hapus-warning-icon">⚠️</div><span>Peringatan Penghapusan Riwayat</span></div>
@@ -420,8 +421,11 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <script>
+        const IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>;
+
         function toggleSidebar() { document.getElementById("sidebarNav").classList.toggle("collapsed"); }
         function toggleDropup(event) { event.stopPropagation(); document.getElementById("dropupMenu").classList.toggle("active"); }
         window.onclick = function() { let dropup = document.getElementById("dropupMenu"); if (dropup.classList.contains("active")) dropup.classList.remove("active"); }
@@ -438,11 +442,15 @@ if (count($riwayatVersi) === 0 && $filterTanggal === '') {
         function tutupKonfirmasiUnduhVersi() { document.getElementById("modalKonfirmasiUnduhVersi").classList.remove("active"); }
 
         function konfirmasiHapusVersi(idVersi, versi) {
+            if (!IS_ADMIN) return;
             document.getElementById("teksVersiHapus").innerText = "Versi: " + versi;
             document.getElementById("idVersiHapus").value = idVersi;
             document.getElementById("modalHapusPeringatan").classList.add("active");
         }
-        function tutupKonfirmasiHapus() { document.getElementById("modalHapusPeringatan").classList.remove("active"); }
+        function tutupKonfirmasiHapus() {
+            const modal = document.getElementById("modalHapusPeringatan");
+            if (modal) modal.classList.remove("active");
+        }
 
         const inputNama = document.getElementById("nama_dokumen");
         const inputDeskripsi = document.getElementById("deskripsi");

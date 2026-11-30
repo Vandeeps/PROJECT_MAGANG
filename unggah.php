@@ -2,11 +2,9 @@
 include "auth.php";
 include "koneksi.php";
 
-$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
-
 $folderUpload = __DIR__ . "/uploads/";
 if (!is_dir($folderUpload)) {
-    mkdir($folderUpload, 0755, true);   
+    mkdir($folderUpload, 0755, true);
 }
 
 $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpeg"];
@@ -32,15 +30,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $namaDisimpan = uniqid("dok_", true) . "." . $ekstensi;
 
             if (move_uploaded_file($_FILES["berkas"]["tmp_name"], $folderUpload . $namaDisimpan)) {
-                $jenis = strtoupper($ekstensi);
-                $stmt = mysqli_prepare($koneksi,
-                    "INSERT INTO data (id_user, id_kategori, file, nama_file, jenis_file, deskripsi) VALUES (?, ?, ?, ?, ?, ?)");
+                $jenis  = strtoupper($ekstensi);
                 $idUser = $_SESSION["id_user"] ?? null;
-                $idKategori = (int) ($_POST["id_kategori"] ?? 0);
-                if (!in_array($idKategori, array_map("intval", array_column($daftarKategori, "id_kategori")), true)) {
-                    $idKategori = null;   // tanpa kategori / nilai tidak valid
-                }
-                mysqli_stmt_bind_param($stmt, "iissss", $idUser, $idKategori, $namaDisimpan, $namaAsli, $jenis, $deskripsi);
+
+                $stmt = mysqli_prepare(
+                    $koneksi,
+                    "INSERT INTO data (id_user, file, nama_file, jenis_file, deskripsi) VALUES (?, ?, ?, ?, ?)"
+                );
+                mysqli_stmt_bind_param($stmt, "issss", $idUser, $namaDisimpan, $namaAsli, $jenis, $deskripsi);
                 mysqli_stmt_execute($stmt);
                 $idBaru = mysqli_insert_id($koneksi);
                 mysqli_stmt_close($stmt);
@@ -58,25 +55,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 }
+$pageTitle = "Unggah Baru – Pusat Data Telkom Property";
+$breadcrumb = "Beranda / Unggah Baru";
+$extraStylesheets = [];
+include "includes/header.php";
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Unggah Baru – Pusat Data Telkom Property</title>
-    <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
-</head>
-<body>
-
-     <div class="dashboard-container">
-        <!-- SIDEBAR DIMUAT DARI FOLDER INCLUDES -->
-        <?php include "includes/sidebar.php"; ?>
-        <main class="main-content">
-            <header class="main-header">
-                <button class="btn-toggle" onclick="toggleSidebar()">☰ Menu</button>
-                <span>Beranda / Unggah Baru</span>
-            </header>
 
             <div class="content-body">
                 <h1 class="page-title">Unggah Baru – Pusat Data Telkom Property</h1>
@@ -102,16 +85,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <!-- Informasi Nama File Terpilih -->
                     <div id="fileInfoDisplay" class="file-info-display" style="display: none;">
                         <span>📄 File terpilih: <strong id="selectedFileName"></strong></span>
-                    </div>
-
-                    <div class="form-group-full">
-                        <label for="id_kategori">Kategori</label>
-                        <select name="id_kategori" id="id_kategori" style="width:100%; padding:12px 14px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; background:#fff;">
-                            <option value="">-- Tanpa kategori --</option>
-                            <?php foreach ($daftarKategori as $k): ?>
-                                <option value="<?= (int) $k["id_kategori"] ?>"><?= htmlspecialchars($k["nama_kategori"]) ?></option>
-                            <?php endforeach; ?>
-                        </select>
                     </div>
 
                     <!-- Deskripsi Dokumen di Bagian Paling Bawah -->

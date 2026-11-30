@@ -43,27 +43,15 @@ $ukuranTotal = formatSize($totalBytes);
 
 // Query aktivitas terbaru (menyertakan id_data agar bisa digunakan pada link perbarui)
 $queryAktivitas = mysqli_query($koneksi, "SELECT id_data, waktu, file, nama_file, jenis_file, deskripsi FROM data ORDER BY waktu DESC LIMIT 5");
+
+// Pengaturan header halaman
+$pageTitle = "Dashboard - Pusat Data Telkom Property";
+$breadcrumb = "Beranda";
+$extraStylesheets = [];
+
+include "includes/header.php";
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Pusat Data Telkom Property</title>
-    <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
-</head>
 <body>
-
-     <div class="dashboard-container">
-        <!-- SIDEBAR DIMUAT DARI FOLDER INCLUDES -->
-        <?php include "includes/sidebar.php"; ?>
-        
-        <main class="main-content">
-            <header class="main-header">
-                <button class="btn-toggle" onclick="toggleSidebar()">☰ Menu</button>
-                <span>Beranda /</span>
-            </header>
-
             <div class="content-body">
                 <h1 class="page-title">Beranda – Pusat Data Telkom Property</h1>
 

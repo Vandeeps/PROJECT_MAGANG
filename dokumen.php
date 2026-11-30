@@ -2,11 +2,19 @@
 include "auth.php";
 include "koneksi.php";
 
+$idUserLogin = (int) ($_SESSION["id_user"] ?? 0);
+$isAdmin     = ($idUserLogin === 1);
+
 $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpeg"];
 $folderUpload  = __DIR__ . "/uploads/";
 
-// Proses Hapus Dokumen jika ada parameter aksi=hapus
+// Proses Hapus Dokumen jika ada parameter aksi=hapus (HANYA ADMIN: id_user === 1)
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus" && csrf_valid($_POST["csrf"] ?? "")) {
+    if (!$isAdmin) {
+        header("Location: dokumen.php?status=ditolak");
+        exit;
+    }
+
     $idHapus = (int) ($_POST["id"] ?? 0);
     $namaHapus = "ID " . $idHapus;
 
@@ -33,8 +41,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus" 
     }
     mysqli_stmt_close($qVer);
 
-    mysqli_query($koneksi, "DELETE FROM versi_dokumen WHERE id_data = $idHapus");
-    mysqli_query($koneksi, "DELETE FROM data WHERE id_data = $idHapus");
+    $qDelVer = mysqli_prepare($koneksi, "DELETE FROM versi_dokumen WHERE id_data = ?");
+    mysqli_stmt_bind_param($qDelVer, "i", $idHapus);
+    mysqli_stmt_execute($qDelVer);
+    mysqli_stmt_close($qDelVer);
+
+    $qDelData = mysqli_prepare($koneksi, "DELETE FROM `data` WHERE id_data = ?");
+    mysqli_stmt_bind_param($qDelData, "i", $idHapus);
+    mysqli_stmt_execute($qDelData);
+    mysqli_stmt_close($qDelData);
 
     catat_riwayat($koneksi, "Menghapus dokumen: " . $namaHapus);
 
@@ -101,26 +116,10 @@ if (!empty($params)) {
 }
 mysqli_stmt_execute($stmt);
 $hasil = mysqli_stmt_get_result($stmt);
+$pageTitle = "Repositori Dokumen - Pusat Data Telkom Property";
+$breadcrumb = "Beranda / Dokumen";
+include "includes/header.php";
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Repositori Dokumen - Pusat Data Telkom Property</title>
-    <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
-</head>
-<body>
-
-    <div class="dashboard-container">
-        <!-- SIDEBAR DIMUAT DARI FOLDER INCLUDES -->
-        <?php include "includes/sidebar.php"; ?>
-
-        <main class="main-content">
-            <header class="main-header">
-                <button class="btn-toggle" onclick="toggleSidebar()">☰ Menu</button>
-                <span>Beranda / Dokumen</span>
-            </header>
 
             <div class="content-body">
                 <h1 class="page-title">Repositori Dokumen – Pusat Data Telkom Property</h1>
@@ -128,6 +127,10 @@ $hasil = mysqli_stmt_get_result($stmt);
                 <?php if (($_GET["status"] ?? "") === "dihapus"): ?>
                     <div style="background:#ffebee;color:#c62828;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Dokumen berhasil dihapus dari sistem.
+                    </div>
+                <?php elseif (($_GET["status"] ?? "") === "ditolak"): ?>
+                    <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
+                        Akses ditolak.
                     </div>
                 <?php endif; ?>
 
@@ -186,7 +189,9 @@ $hasil = mysqli_stmt_get_result($stmt);
                                             <button type="button" class="btn-action btn-download" onclick="konfirmasiUnduh('uploads/<?= rawurlencode($d["file"]) ?>', '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Unduh</button>
                                             <button type="button" class="btn-action btn-detail-popup" onclick="bukaDetail('<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>', '<?= htmlspecialchars($d["jenis_file"], ENT_QUOTES) ?>', '<?= htmlspecialchars(str_replace(["\r", "\n"], "<br>", $deskripsiAsli), ENT_QUOTES) ?>', '<?= date("d/m/Y H:i", strtotime($d["waktu"])) ?>', '<?= $ukuranFormatted ?>')">Detail</button>
                                             <a href="update_dokumen.php?id=<?= (int) $d["id_data"] ?>" class="btn-action btn-update" style="text-decoration: none; display: inline-block;">Perbarui</a>
-                                            <button type="button" class="btn-action btn-hapus" onclick="bukaModalHapus(<?= (int) $d["id_data"] ?>, '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Hapus</button>
+                                            <?php if ($isAdmin): ?>
+                                                <button type="button" class="btn-action btn-hapus" onclick="bukaModalHapus(<?= (int) $d["id_data"] ?>, '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Hapus</button>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -287,6 +292,7 @@ $hasil = mysqli_stmt_get_result($stmt);
         </div>
     </div>
 
+    <?php if ($isAdmin): ?>
     <!-- Modal Konfirmasi Hapus Khusus -->
     <div id="modalHapusPeringatan" class="modal-overlay hapus-warning">
         <div class="modal-box hapus-warning-box">
@@ -310,8 +316,11 @@ $hasil = mysqli_stmt_get_result($stmt);
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <script>
+        const IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>;
+
         function toggleSidebar() { document.getElementById("sidebarNav").classList.toggle("collapsed"); }
         function toggleDropup(event) { event.stopPropagation(); document.getElementById("dropupMenu").classList.toggle("active"); }
         window.onclick = function() { let dropup = document.getElementById("dropupMenu"); if (dropup.classList.contains("active")) dropup.classList.remove("active"); }
@@ -357,12 +366,14 @@ $hasil = mysqli_stmt_get_result($stmt);
         function tutupKonfirmasiUnduh() { document.getElementById("modalKonfirmasiUnduh").classList.remove("active"); }
 
         function bukaModalHapus(idData, namaFile) {
+            if (!IS_ADMIN) return;
             document.getElementById("teksNamaFileHapus").innerText = namaFile;
             document.getElementById("idHapusDokumen").value = idData;
             document.getElementById("modalHapusPeringatan").classList.add("active");
         }
         function tutupModalHapus() {
-            document.getElementById("modalHapusPeringatan").classList.remove("active");
+            const modal = document.getElementById("modalHapusPeringatan");
+            if (modal) modal.classList.remove("active");
         }
     </script>
 </body>

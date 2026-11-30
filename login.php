@@ -28,26 +28,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         $cocok = false;
         if ($user) {
-            $tersimpan = $user["Password"];
-            if (!empty(password_get_info($tersimpan)["algo"])) {
-                // Password tersimpan sebagai hash (cara yang benar)
-                $cocok = password_verify($password, $tersimpan);
-            } else {
-                // Password lama tersimpan sebagai teks biasa: cocokkan, lalu ubah otomatis jadi hash
-                $cocok = hash_equals($tersimpan, $password);
-                if ($cocok) {
-                    $hashBaru = password_hash($password, PASSWORD_DEFAULT);
-                    $up = mysqli_prepare($koneksi, "UPDATE user SET Password = ? WHERE id_user = ?");
-                    mysqli_stmt_bind_param($up, "si", $hashBaru, $user["id_user"]);
-                    mysqli_stmt_execute($up);
-                    mysqli_stmt_close($up);
-                }
-            }
+            $cocok = hash_equals((string) $user["Password"], (string) $password);
         }
 
         if ($cocok) {
             session_regenerate_id(true);
-            $_SESSION["id_user"]  = $user["id_user"];
+            $_SESSION["id_user"]  = (int) $user["id_user"];
             $_SESSION["username"] = $user["username"];
 
             catat_riwayat($koneksi, "Masuk ke sistem");

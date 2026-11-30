@@ -140,6 +140,8 @@ sort($nomor);
     <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="css/update.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="css/history.css?v=<?php echo time(); ?>">
+
+    <link rel="icon" type="image/png" href="img/ICON.png">
 </head>
 <body>
 

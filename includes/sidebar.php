@@ -1,3 +1,7 @@
+<?php
+$idUserSidebar  = (int) ($_SESSION["id_user"] ?? 0);
+$isAdminSidebar = ($idUserSidebar === 1);
+?>
 <aside class="sidebar" id="sidebarNav">
     <div>
         <div class="sidebar-header">
@@ -37,7 +41,7 @@
     </div>
 </aside>
 
-<!-- Modal Pengaturan (Dark Mode & Navigasi Ubah Password) -->
+<!-- Modal Pengaturan (Dark Mode & List User) -->
 <div id="modalPengaturan" class="modal-overlay">
     <div class="modal-box" style="max-width: 380px; text-align: left;">
         <div class="modal-header" style="font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 15px;">
@@ -57,9 +61,14 @@
             </div>
 
             <div style="margin-bottom: 15px;">
-                <strong>Keamanan Akun</strong>
-                <div style="font-size: 12px; color: #666; margin-bottom: 8px;">Perbarui password akun Anda secara berkala</div>
-                <a href="ubah_password.php" style="display: block; text-align: center; background: #333; color: #fff; padding: 8px; border-radius: 4px; text-decoration: none; font-size: 13px;">Buka Halaman Ubah Password</a>
+                <strong>Manajemen Akun</strong>
+                <?php if ($isAdminSidebar): ?>
+                    <div style="font-size: 12px; color: #666; margin-bottom: 8px;">Lihat daftar akun, buat user baru, dan edit password</div>
+                    <a href="kelola_user.php" style="display: block; text-align: center; background: #333; color: #fff; padding: 8px; border-radius: 4px; text-decoration: none; font-size: 13px;">List User</a>
+                <?php else: ?>
+                    <div style="font-size: 12px; color: #888; margin-bottom: 8px;">List user dinonaktifkan untuk user biasa (khusus admin)</div>
+                    <span aria-disabled="true" title="Hanya tersedia untuk admin" style="display: block; text-align: center; background: #e0e0e0; color: #888; padding: 8px; border-radius: 4px; font-size: 13px; cursor: not-allowed; pointer-events: none; user-select: none;">List User (Khusus Admin)</span>
+                <?php endif; ?>
             </div>
 
             <div class="modal-footer" style="display: flex; justify-content: flex-end; padding: 0; margin-top: 20px;">
