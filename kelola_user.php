@@ -154,14 +154,14 @@ include "includes/header.php";
                                     <td><strong><?= htmlspecialchars($u["username"]) ?></strong></td>
                                     <td>
                                         <?php if ($uid === 1): ?>
-                                            <span style="background:#8b0000;color:#fff;padding:3px 8px;border-radius:4px;font-size:12px;">Admin</span>
+                                            <span class="badge-role badge-admin">Admin</span>
                                         <?php else: ?>
-                                            <span style="background:#e0e0e0;color:#333;padding:3px 8px;border-radius:4px;font-size:12px;">User</span>
+                                            <span class="badge-role badge-user">User</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <div style="display:flex;align-items:center;gap:8px;">
-                                            <code id="pwText_<?= $uid ?>" data-pw="<?= htmlspecialchars($u["password"], ENT_QUOTES) ?>" style="background:#f4f4f4;color:#222;padding:3px 8px;border-radius:4px;">••••••••</code>
+                                            <code class="pw-text" id="pwText_<?= $uid ?>" data-pw="<?= htmlspecialchars($u["password"], ENT_QUOTES) ?>">••••••••</code>
                                             <button type="button" class="btn-action btn-detail-popup" style="padding:4px 8px;font-size:12px;" onclick="toggleLihatPassword(<?= $uid ?>, this)">Lihat</button>
                                         </div>
                                     </td>

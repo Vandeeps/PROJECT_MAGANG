@@ -1015,3 +1015,121 @@ body.dark-mode input[type="password"] {
     color: #ffffff !important;
     border: 1px solid #444 !important;
 }
+
+
+/* ==========================================
+   LIST USER: Badge Role & Kotak Password
+   (menggantikan inline style di kelola_user.php)
+   ========================================== */
+.badge-role {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.badge-admin {
+    background: #8b0000;
+    color: #ffffff;
+}
+
+.badge-user {
+    background: #e0e0e0;
+    color: #333333;
+}
+
+.pw-text {
+    display: inline-block;
+    min-width: 92px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #f4f4f4;
+    color: #222222;
+    border: 1px solid transparent;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    letter-spacing: 1px;
+    word-break: break-all;
+}
+
+/* Mode gelap: spesifisitas lebih tinggi dari aturan "body.dark-mode span/div"
+   supaya teks badge dan kotak password tidak ikut diratakan jadi abu terang */
+body.dark-mode .badge-role.badge-admin {
+    background: #8b0000 !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .badge-role.badge-user {
+    background: #2b3340 !important;
+    color: #cbd5e1 !important;
+    border: 1px solid #3b4658;
+}
+
+body.dark-mode code.pw-text {
+    background: #242424 !important;
+    color: #e6e6e6 !important;
+    border: 1px solid #444444 !important;
+}
+
+
+/* ==========================================
+   SIDEBAR TERTUTUP (collapsed)
+   Menu kini punya ikon, profil punya avatar, header tidak melompat
+   ========================================== */
+.menu-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.user-avatar {
+    display: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--primary-red);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar.collapsed .sidebar-header {
+    min-height: 130px;
+}
+
+.sidebar.collapsed .sidebar-menu li a {
+    gap: 0;
+    padding: 14px 0;
+    justify-content: center;
+}
+
+.sidebar.collapsed .sidebar-footer {
+    padding: 16px 0;
+    display: flex;
+    justify-content: center;
+}
+
+.sidebar.collapsed .user-profile {
+    padding: 5px;
+    border-radius: 50%;
+    justify-content: center;
+}
+
+.sidebar.collapsed .user-info {
+    gap: 0;
+}
+
+.sidebar.collapsed .user-avatar {
+    display: flex;
+}
+
+.sidebar.collapsed .dropup-menu {
+    left: 12px;
+    right: auto;
+    width: 190px;
+}

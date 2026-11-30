@@ -9,16 +9,16 @@ $isAdminSidebar = ($idUserSidebar === 1);
         </div>
         <ul class="sidebar-menu">
             <li class="<?= basename($_SERVER['PHP_SELF']) == 'index.php' ? 'active' : '' ?>">
-                <a href="index.php"><span>Beranda</span></a>
+                <a href="index.php" title="Beranda" aria-label="Beranda"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></a>
             </li>
             <li class="<?= in_array(basename($_SERVER['PHP_SELF']), ['dokumen.php', 'update_dokumen.php']) ? 'active' : '' ?>">
-                <a href="dokumen.php"><span>Dokumen</span></a>
+                <a href="dokumen.php" title="Dokumen" aria-label="Dokumen"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg><span>Dokumen</span></a>
             </li>
             <li class="<?= basename($_SERVER['PHP_SELF']) == 'unggah.php' ? 'active' : '' ?>">
-                <a href="unggah.php"><span>Unggah Baru</span></a>
+                <a href="unggah.php" title="Unggah Baru" aria-label="Unggah Baru"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>Unggah Baru</span></a>
             </li>
             <li class="<?= basename($_SERVER['PHP_SELF']) == 'histori.php' ? 'active' : '' ?>">
-                <a href="histori.php"><span>History</span></a>
+                <a href="histori.php" title="History" aria-label="History"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></a>
             </li>
         </ul>
     </div>
@@ -32,8 +32,9 @@ $isAdminSidebar = ($idUserSidebar === 1);
                 Keluar
             </button>
         </div>
-        <div class="user-profile" onclick="toggleDropup(event)">
+        <div class="user-profile" onclick="toggleDropup(event)" title="<?= htmlspecialchars($namaPengguna ?? 'User') ?>">
             <div class="user-info">
+                <span class="user-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($namaPengguna ?? 'U', 0, 1))) ?></span>
                 <span class="user-info-text"><?= htmlspecialchars($namaPengguna ?? 'User') ?></span>
             </div>
             <span class="user-arrow">▲</span>
@@ -127,6 +128,26 @@ $isAdminSidebar = ($idUserSidebar === 1);
             localStorage.setItem("theme", "light");
         }
     }
+
+    // Ingat status sidebar (tertutup/terbuka) antar halaman.
+    // Dipasang di sini agar berlaku di semua halaman tanpa mengubah toggleSidebar() masing-masing.
+    (function initSidebar() {
+        var sb = document.getElementById("sidebarNav");
+        if (!sb) return;
+        try {
+            if (localStorage.getItem("sidebar") === "collapsed") {
+                sb.style.transition = "none";   // tanpa animasi saat halaman baru dimuat
+                sb.classList.add("collapsed");
+                void sb.offsetWidth;            // paksa render, lalu kembalikan animasi
+                sb.style.transition = "";
+            }
+        } catch (e) {}
+        new MutationObserver(function () {
+            try {
+                localStorage.setItem("sidebar", sb.classList.contains("collapsed") ? "collapsed" : "open");
+            } catch (e) {}
+        }).observe(sb, { attributes: true, attributeFilter: ["class"] });
+    })();
 
     (function initTheme() {
         if (localStorage.getItem("theme") === "dark") {
