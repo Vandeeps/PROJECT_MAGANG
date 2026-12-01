@@ -2,8 +2,7 @@
 include "auth.php";
 include "koneksi.php";
 
-$idUserLogin = (int) ($_SESSION["id_user"] ?? 0);
-if ($idUserLogin !== 1) {
+if (!is_admin()) {
     http_response_code(403);
     header("Location: dokumen.php?status=ditolak");
     exit;
@@ -27,14 +26,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         // 1. Tambah User Baru
         if ($aksi === "tambah_user") {
             $usernameBaru = trim($_POST["username"] ?? "");
-            $passwordBaru = trim($_POST["password"] ?? "");
+            $passwordBaru = $_POST["password"] ?? "";   // jangan di-trim: spasi bagian dari password
 
             if ($usernameBaru === "" || $passwordBaru === "") {
                 $pesanError = "Username dan password wajib diisi.";
-            } elseif (mb_strlen($usernameBaru) > 50) {
-                $pesanError = "Username maksimal 50 karakter.";
-            } elseif (mb_strlen($passwordBaru) < 4) {
-                $pesanError = "Password minimal 4 karakter.";
+            } elseif (!preg_match('/^[A-Za-z0-9._-]{3,50}$/', $usernameBaru)) {
+                $pesanError = "Username 3-50 karakter, hanya huruf, angka, titik, garis bawah, atau strip.";
+            } elseif (($galatPw = kebijakan_password($passwordBaru)) !== "") {
+                $pesanError = $galatPw;
             } else {
                 $qCek = mysqli_prepare($koneksi, "SELECT id_user FROM `user` WHERE username = ?");
                 mysqli_stmt_bind_param($qCek, "s", $usernameBaru);
@@ -46,8 +45,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if ($sudahAda) {
                     $pesanError = "Username sudah digunakan, silakan pilih username lain.";
                 } else {
+                    $hashBaru = hash_password($passwordBaru);   // simpan hash bcrypt, bukan teks asli
                     $qIns = mysqli_prepare($koneksi, "INSERT INTO `user` (username, password) VALUES (?, ?)");
-                    mysqli_stmt_bind_param($qIns, "ss", $usernameBaru, $passwordBaru);
+                    mysqli_stmt_bind_param($qIns, "ss", $usernameBaru, $hashBaru);
                     if (mysqli_stmt_execute($qIns)) {
                         mysqli_stmt_close($qIns);
                         catat_riwayat($koneksi, "Membuat akun user baru: " . $usernameBaru);
@@ -64,12 +64,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         // 2. Edit / Ganti Password User
         if ($aksi === "ubah_password") {
             $idTarget     = (int) ($_POST["id_user"] ?? 0);
-            $passwordBaru = trim($_POST["password_baru"] ?? "");
+            $passwordBaru = $_POST["password_baru"] ?? "";
 
             if ($idTarget <= 0 || $passwordBaru === "") {
                 $pesanError = "Data user atau password baru tidak valid.";
-            } elseif (mb_strlen($passwordBaru) < 4) {
-                $pesanError = "Password baru minimal 4 karakter.";
+            } elseif (($galatPw = kebijakan_password($passwordBaru)) !== "") {
+                $pesanError = $galatPw;
             } else {
                 $qNama = mysqli_prepare($koneksi, "SELECT username FROM `user` WHERE id_user = ?");
                 mysqli_stmt_bind_param($qNama, "i", $idTarget);
@@ -80,8 +80,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if (!$rowTarget) {
                     $pesanError = "Akun user tidak ditemukan.";
                 } else {
+                    $hashBaru = hash_password($passwordBaru);
                     $qUpd = mysqli_prepare($koneksi, "UPDATE `user` SET password = ? WHERE id_user = ?");
-                    mysqli_stmt_bind_param($qUpd, "si", $passwordBaru, $idTarget);
+                    mysqli_stmt_bind_param($qUpd, "si", $hashBaru, $idTarget);
                     if (mysqli_stmt_execute($qUpd)) {
                         mysqli_stmt_close($qUpd);
                         catat_riwayat($koneksi, "Mengubah password akun: " . $rowTarget["username"]);
@@ -98,7 +99,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 $daftarUser = mysqli_fetch_all(
-    mysqli_query($koneksi, "SELECT id_user, username, password FROM `user` ORDER BY id_user ASC"),
+    mysqli_query($koneksi, "SELECT id_user, username FROM `user` ORDER BY id_user ASC"),
     MYSQLI_ASSOC
 );
 
@@ -160,13 +161,10 @@ include "includes/header.php";
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <div style="display:flex;align-items:center;gap:8px;">
-                                            <code class="pw-text" id="pwText_<?= $uid ?>" data-pw="<?= htmlspecialchars($u["password"], ENT_QUOTES) ?>">••••••••</code>
-                                            <button type="button" class="btn-action btn-detail-popup" style="padding:4px 8px;font-size:12px;" onclick="toggleLihatPassword(<?= $uid ?>, this)">Lihat</button>
-                                        </div>
+                                        <code class="pw-text" title="Password disimpan terenkripsi (hash) dan tidak dapat dilihat">••••••••</code>
                                     </td>
                                     <td>
-                                        <button type="button" class="btn-action btn-update" onclick="bukaModalEditPassword(<?= $uid ?>, '<?= htmlspecialchars($u["username"], ENT_QUOTES) ?>', '<?= htmlspecialchars($u["password"], ENT_QUOTES) ?>')">Edit Password</button>
+                                        <button type="button" class="btn-action btn-update" onclick='bukaModalEditPassword(<?= $uid ?>, <?= js_arg($u["username"]) ?>)'>Edit Password</button>
                                     </td>
                                 </tr>
                             <?php endforeach; endif; ?>
@@ -191,7 +189,7 @@ include "includes/header.php";
                     </div>
                     <div style="margin-bottom: 12px;">
                         <label style="display: block; font-weight: 600; margin-bottom: 4px;">Password:</label>
-                        <input type="text" name="password" minlength="4" required placeholder="Masukkan password awal..." style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                        <input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Min. 8 karakter, huruf dan angka" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
                     </div>
                     <small style="color: #666;">Akun baru otomatis mendapat ID &ge; 2 dengan hak akses <strong>User</strong>.</small>
                 </div>
@@ -214,12 +212,8 @@ include "includes/header.php";
                 <div class="modal-body" style="font-size: 14px;">
                     <p style="margin-bottom: 10px;">Akun: <strong id="editUsernameLabel">-</strong></p>
                     <div style="margin-bottom: 10px;">
-                        <label style="display: block; font-weight: 600; margin-bottom: 4px;">Password Saat Ini:</label>
-                        <input type="text" id="editPasswordLama" readonly style="width: 100%; padding: 8px; border: 1px solid #ddd; background: #f5f5f5; color: #333; border-radius: 4px;">
-                    </div>
-                    <div style="margin-bottom: 10px;">
                         <label style="display: block; font-weight: 600; margin-bottom: 4px;">Password Baru:</label>
-                        <input type="text" name="password_baru" id="editPasswordBaru" minlength="4" required placeholder="Masukkan password baru..." style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                        <input type="password" name="password_baru" id="editPasswordBaru" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Min. 8 karakter, huruf dan angka" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
                     </div>
                 </div>
                 <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px;">
@@ -250,18 +244,6 @@ include "includes/header.php";
             }
         }
 
-        function toggleLihatPassword(idUser, btn) {
-            const el = document.getElementById("pwText_" + idUser);
-            const asli = el.getAttribute("data-pw");
-            if (el.innerText === "••••••••") {
-                el.innerText = asli;
-                btn.innerText = "Sembunyikan";
-            } else {
-                el.innerText = "••••••••";
-                btn.innerText = "Lihat";
-            }
-        }
-
         function bukaModalTambahUser() {
             document.getElementById("modalTambahUser").classList.add("active");
         }
@@ -269,10 +251,9 @@ include "includes/header.php";
             document.getElementById("modalTambahUser").classList.remove("active");
         }
 
-        function bukaModalEditPassword(idUser, username, passwordLama) {
+        function bukaModalEditPassword(idUser, username) {
             document.getElementById("editIdUser").value = idUser;
             document.getElementById("editUsernameLabel").innerText = username;
-            document.getElementById("editPasswordLama").value = passwordLama;
             document.getElementById("editPasswordBaru").value = "";
             document.getElementById("modalEditPassword").classList.add("active");
         }

@@ -3,7 +3,7 @@ include "auth.php";
 include "koneksi.php";
 
 $idUserLogin = (int) ($_SESSION["id_user"] ?? 0);
-$isAdmin     = ($idUserLogin === 1);
+$isAdmin     = is_admin();
 
 $folderUpload  = __DIR__ . "/uploads/";
 $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpeg"];
@@ -22,7 +22,11 @@ if (!$dok) {
     exit;
 }
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_versi" && csrf_valid($_POST["csrf"] ?? "")) {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_versi") {
+    if (!csrf_valid($_POST["csrf"] ?? "")) {
+        header("Location: update_dokumen.php?id=" . $id . "&status=csrf_gagal");
+        exit;
+    }
     if (!$isAdmin) {
         header("Location: update_dokumen.php?id=" . $id . "&status=ditolak");
         exit;
@@ -95,7 +99,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
     $ekstensiBaru = null;
     $namaAsliBaru = null;
 
-    if ($isiNama === "") {
+    if (!csrf_valid($_POST["csrf"] ?? "")) {
+        $pesanError = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    } elseif ($isiNama === "") {
         $pesanError = "Nama dokumen tidak boleh kosong.";
     } elseif (mb_strlen($isiNama) > 150) {
         $pesanError = "Nama dokumen maksimal 150 karakter.";
@@ -105,12 +111,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
         if (!isset($_FILES["berkas"]) || $_FILES["berkas"]["error"] !== UPLOAD_ERR_OK) {
             $pesanError = "Pilih file pengganti, atau pilih \"Tidak, gunakan file lama\".";
         } else {
-            $namaAsliBaru = basename($_FILES["berkas"]["name"]);
+            $namaAsliBaru = bersihkan_nama_file($_FILES["berkas"]["name"]);
             $ekstensiBaru = strtolower(pathinfo($namaAsliBaru, PATHINFO_EXTENSION));
             if (!in_array($ekstensiBaru, $ekstensiBoleh)) {
                 $pesanError = "Tipe berkas .$ekstensiBaru tidak diizinkan.";
             } elseif ($_FILES["berkas"]["size"] > $ukuranMaks) {
                 $pesanError = "Ukuran file maksimal 10 MB.";
+            } elseif (($galatIsi = periksa_isi_berkas($_FILES["berkas"]["tmp_name"], $ekstensiBaru)) !== "") {
+                $pesanError = $galatIsi;   // isi berkas tidak cocok dengan ekstensinya
             }
         }
     }
@@ -246,6 +254,10 @@ include "includes/header.php";
                     <div style="background:#ffebee;color:#c62828;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Riwayat versi berhasil dihapus.
                     </div>
+                <?php elseif (($_GET["status"] ?? "") === "csrf_gagal"): ?>
+                    <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
+                        Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.
+                    </div>
                 <?php elseif (($_GET["status"] ?? "") === "ditolak"): ?>
                     <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Akses ditolak: hanya admin yang dapat menghapus riwayat versi.
@@ -259,6 +271,7 @@ include "includes/header.php";
 
                     <form id="formUpdate" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="id" value="<?= (int) $dok["id_data"] ?>">
+                        <?= csrf_field() ?>
 
                         <div class="grup">
                             <label class="judul-isian" for="nama_dokumen">Nama Dokumen</label>
@@ -348,15 +361,15 @@ include "includes/header.php";
                                         <td>
                                             <div style="display: flex; gap: 6px; align-items: center;">
                                                 <?php if (!empty($v["file"]) && is_file($folderUpload . $v["file"])): ?>
-                                                    <?php $linkUnduh = $v["id_versi"] ? "download_versi.php?id=" . (int) $v["id_versi"] : "uploads/" . rawurlencode($v["file"]); ?>
-                                                    <button type="button" class="btn-action btn-download" style="padding: 4px 8px; font-size: 12px;" onclick="konfirmasiUnduhVersi('<?= $linkUnduh ?>', '<?= htmlspecialchars($v["nama_file"] ?? "Dokumen", ENT_QUOTES) ?>', '<?= htmlspecialchars($v["versi"]) ?>')">Unduh</button>
+                                                    <?php $linkUnduh = $v["id_versi"] ? "download_versi.php?id=" . (int) $v["id_versi"] : "unduh.php?id=" . (int) $id; ?>
+                                                    <button type="button" class="btn-action btn-download" style="padding: 4px 8px; font-size: 12px;" onclick='konfirmasiUnduhVersi(<?= js_arg($linkUnduh) ?>, <?= js_arg($v["nama_file"] ?? "Dokumen") ?>, <?= js_arg($v["versi"]) ?>)'>Unduh</button>
                                                 <?php else: ?>
                                                     <span class="tidak-tersedia" style="font-size: 12px;">Tidak tersedia</span>
                                                 <?php endif; ?>
 
                                                 <?php if (!empty($v["id_versi"])): ?>
                                                     <?php if ($isAdmin): ?>
-                                                        <button type="button" class="btn-action btn-hapus" style="padding: 4px 8px; font-size: 12px;" onclick="konfirmasiHapusVersi(<?= (int) $v["id_versi"] ?>, '<?= htmlspecialchars($v["versi"], ENT_QUOTES) ?>')">Hapus</button>
+                                                        <button type="button" class="btn-action btn-hapus" style="padding: 4px 8px; font-size: 12px;" onclick='konfirmasiHapusVersi(<?= (int) $v["id_versi"] ?>, <?= js_arg($v["versi"]) ?>)'>Hapus</button>
                                                     <?php endif; ?>
                                                 <?php else: ?>
                                                     <span style="color: #999; font-size: 12px; margin-left: 4px;">Utama</span>

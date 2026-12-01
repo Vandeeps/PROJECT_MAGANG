@@ -102,7 +102,7 @@ include "includes/header.php";
                                     <td><?= date("d/m/Y", strtotime($d["waktu"])) ?></td>
                                     <td>
                                         <div style="display: flex; gap: 6px;">
-                                            <button type="button" class="btn-action btn-download" onclick="konfirmasiUnduh('uploads/<?= rawurlencode($d["file"]) ?>', '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Unduh</button>
+                                            <button type="button" class="btn-action btn-download" onclick='konfirmasiUnduh("unduh.php?id=<?= (int) $d["id_data"] ?>", <?= js_arg($d["nama_file"]) ?>)'>Unduh</button>
                                             <a href="update_dokumen.php?id=<?= (int) $d["id_data"] ?>" class="btn-action btn-update" style="text-decoration: none; display: inline-block; line-height: normal; padding: 4px 10px;">Perbarui</a>
                                         </div>
                                     </td>

@@ -15,10 +15,14 @@ $pesanError = "";
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $deskripsi = trim($_POST["deskripsi"] ?? "");
 
-    if (!isset($_FILES["berkas"]) || $_FILES["berkas"]["error"] !== UPLOAD_ERR_OK) {
+    if (!csrf_valid($_POST["csrf"] ?? "")) {
+        $pesanError = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    } elseif (mb_strlen($deskripsi) > 255) {
+        $pesanError = "Deskripsi maksimal 255 karakter.";
+    } elseif (!isset($_FILES["berkas"]) || $_FILES["berkas"]["error"] !== UPLOAD_ERR_OK) {
         $pesanError = "Pilih berkas terlebih dahulu (atau ukuran berkas melebihi batas server).";
     } else {
-        $namaAsli = basename($_FILES["berkas"]["name"]);
+        $namaAsli = bersihkan_nama_file($_FILES["berkas"]["name"]);
         $ukuran   = $_FILES["berkas"]["size"];
         $ekstensi = strtolower(pathinfo($namaAsli, PATHINFO_EXTENSION));
 
@@ -26,6 +30,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $pesanError = "Tipe berkas .$ekstensi tidak diizinkan. Boleh: " . implode(", ", $ekstensiBoleh) . ".";
         } elseif ($ukuran > $ukuranMaks) {
             $pesanError = "Ukuran berkas maksimal 10 MB.";
+        } elseif (($galatIsi = periksa_isi_berkas($_FILES["berkas"]["tmp_name"], $ekstensi)) !== "") {
+            $pesanError = $galatIsi;   // isi berkas tidak cocok dengan ekstensinya
         } else {
             $namaDisimpan = uniqid("dok_", true) . "." . $ekstensi;
 
@@ -69,6 +75,7 @@ include "includes/header.php";
                 <?php endif; ?>
 
                 <form id="formUnggah" class="form-unggah-modern" method="post" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
                     
                     <!-- Area Dropzone / Upload Modern -->
                     <div class="upload-dropzone" id="dropzoneArea">

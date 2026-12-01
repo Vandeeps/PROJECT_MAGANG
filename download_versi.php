@@ -10,20 +10,22 @@ mysqli_stmt_execute($stmt);
 $v = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 mysqli_stmt_close($stmt);
 
-$path = $v && !empty($v["file"]) ? __DIR__ . "/uploads/" . basename($v["file"]) : "";
+$folder = realpath(__DIR__ . "/uploads");
+$path   = ($v && !empty($v["file"])) ? realpath(__DIR__ . "/uploads/" . basename($v["file"])) : false;
 
-if ($path === "" || !is_file($path)) {
+// Pastikan berkas berada di dalam folder uploads (anti path traversal)
+if ($folder === false || $path === false || strpos($path, $folder . DIRECTORY_SEPARATOR) !== 0 || !is_file($path)) {
     http_response_code(404);
     echo "File untuk versi ini tidak ditemukan.";
     exit;
 }
 
 $namaUnduh = $v["nama_file"] !== null && $v["nama_file"] !== "" ? $v["nama_file"] : basename($v["file"]);
-$namaAman  = str_replace(["\r", "\n", '"'], "", $namaUnduh);
+$namaAman  = str_replace(["\r", "\n", '"', "\\", "/"], "", $namaUnduh);
 
 catat_riwayat($koneksi, "Mengunduh " . $v["versi"] . " dokumen: " . $namaUnduh, (int) $v["id_data"]);
 
-header("Content-Type: application/octet-stream");
+header("Content-Type: " . mime_dari_ekstensi(pathinfo($path, PATHINFO_EXTENSION)));
 header("Content-Disposition: attachment; filename=\"" . $namaAman . "\"; filename*=UTF-8''" . rawurlencode($namaAman));
 header("Content-Length: " . filesize($path));
 header("X-Content-Type-Options: nosniff");

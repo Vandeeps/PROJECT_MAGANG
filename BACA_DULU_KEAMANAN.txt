@@ -1,0 +1,32 @@
+PERBAIKAN KEAMANAN: Pusat Data Telkom Property
+==============================================
+
+LANGKAH PASANG
+1. Export database tlpro dari phpMyAdmin sebagai cadangan.
+2. Timpa semua file proyek dengan isi folder ini (struktur css/, includes/, uploads/ tetap).
+   File BARU: keamanan.php, unduh.php, migrasi_password.php, config.local.example.php,
+              uploads/.htaccess, tests/unit_keamanan.php
+3. Buka terminal di folder proyek, jalankan SEKALI:
+       php migrasi_password.php
+   (mengubah semua password teks biasa menjadi hash bcrypt. Tanpa ini pun password lama otomatis
+    di-hash saat pemiliknya login, tetapi jalankan agar semuanya langsung aman.)
+4. Pastikan Apache membaca .htaccess (XAMPP: AllowOverride All sudah bawaan).
+   Cek: buka http://localhost/NAMA_PROYEK/uploads/ -> harus muncul "Forbidden".
+5. Uji unit (opsional):  php tests/unit_keamanan.php   -> harus "HASIL: 32 lulus, 0 gagal".
+
+YANG BERUBAH UNTUK PENGGUNA
+- Password baru minimal 8 karakter dan harus mengandung huruf + angka.
+- Halaman List User tidak lagi menampilkan password (hanya bisa diganti, tidak bisa dilihat).
+- 5x salah password (per username + IP) = diblokir 15 menit.
+- Sesi berakhir otomatis setelah 30 menit tanpa aktivitas (maks. 8 jam).
+- Unduhan memakai unduh.php (wajib login); berkas di /uploads/ tidak bisa dibuka langsung.
+- Galat PHP tidak lagi tampil di layar. Lihat log: XAMPP -> xampp/apache/logs/error.log.
+
+DISARANKAN SETELAH ITU
+- Buat user database khusus (jangan root tanpa password):
+      CREATE USER 'tlpro_app'@'localhost' IDENTIFIED BY 'password-kuat';
+      GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER ON tlpro.* TO 'tlpro_app'@'localhost';
+  lalu salin config.local.example.php -> config.local.php dan isi kredensialnya.
+- Jika dipasang di server sungguhan: aktifkan HTTPS (cookie sesi otomatis diberi flag Secure).
+- Hapus file BACA_DULU.txt lama dan setup_admin.php (jika masih ada) dari server.
+- Minta pengguna lama yang password-nya lemah menggantinya.

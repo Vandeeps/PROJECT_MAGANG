@@ -3,13 +3,17 @@ include "auth.php";
 include "koneksi.php";
 
 $idUserLogin = (int) ($_SESSION["id_user"] ?? 0);
-$isAdmin     = ($idUserLogin === 1);
+$isAdmin     = is_admin();
 
 $ekstensiBoleh = ["pdf", "dwg", "xlsx", "xls", "docx", "doc", "png", "jpg", "jpeg"];
 $folderUpload  = __DIR__ . "/uploads/";
 
 // Proses Hapus Dokumen jika ada parameter aksi=hapus (HANYA ADMIN: id_user === 1)
-if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus" && csrf_valid($_POST["csrf"] ?? "")) {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus") {
+    if (!csrf_valid($_POST["csrf"] ?? "")) {
+        header("Location: dokumen.php?status=csrf_gagal");
+        exit;
+    }
     if (!$isAdmin) {
         header("Location: dokumen.php?status=ditolak");
         exit;
@@ -128,6 +132,10 @@ include "includes/header.php";
                     <div style="background:#ffebee;color:#c62828;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Dokumen berhasil dihapus dari sistem.
                     </div>
+                <?php elseif (($_GET["status"] ?? "") === "csrf_gagal"): ?>
+                    <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
+                        Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.
+                    </div>
                 <?php elseif (($_GET["status"] ?? "") === "ditolak"): ?>
                     <div style="background:#fff3e0;color:#e65100;padding:10px 14px;border-radius:6px;margin-bottom:12px;">
                         Akses ditolak.
@@ -186,11 +194,11 @@ include "includes/header.php";
                                     <td><?= htmlspecialchars($d["pemilik"] ?? "-") ?></td>
                                     <td>
                                         <div class="aksi-container" style="display: flex; gap: 6px; align-items: center;">
-                                            <button type="button" class="btn-action btn-download" onclick="konfirmasiUnduh('uploads/<?= rawurlencode($d["file"]) ?>', '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Unduh</button>
-                                            <button type="button" class="btn-action btn-detail-popup" onclick="bukaDetail('<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>', '<?= htmlspecialchars($d["jenis_file"], ENT_QUOTES) ?>', '<?= htmlspecialchars(str_replace(["\r", "\n"], "<br>", $deskripsiAsli), ENT_QUOTES) ?>', '<?= date("d/m/Y H:i", strtotime($d["waktu"])) ?>', '<?= $ukuranFormatted ?>')">Detail</button>
+                                            <button type="button" class="btn-action btn-download" onclick='konfirmasiUnduh("unduh.php?id=<?= (int) $d["id_data"] ?>", <?= js_arg($d["nama_file"]) ?>)'>Unduh</button>
+                                            <button type="button" class="btn-action btn-detail-popup" onclick='bukaDetail(<?= js_arg($d["nama_file"]) ?>, <?= js_arg($d["jenis_file"]) ?>, <?= js_arg($deskripsiAsli) ?>, <?= js_arg(date("d/m/Y H:i", strtotime($d["waktu"]))) ?>, <?= js_arg($ukuranFormatted) ?>)'>Detail</button>
                                             <a href="update_dokumen.php?id=<?= (int) $d["id_data"] ?>" class="btn-action btn-update" style="text-decoration: none; display: inline-block;">Perbarui</a>
                                             <?php if ($isAdmin): ?>
-                                                <button type="button" class="btn-action btn-hapus" onclick="bukaModalHapus(<?= (int) $d["id_data"] ?>, '<?= htmlspecialchars($d["nama_file"], ENT_QUOTES) ?>')">Hapus</button>
+                                                <button type="button" class="btn-action btn-hapus" onclick='bukaModalHapus(<?= (int) $d["id_data"] ?>, <?= js_arg($d["nama_file"]) ?>)'>Hapus</button>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -352,7 +360,19 @@ include "includes/header.php";
             document.getElementById("detTipe").innerText = tipe;
             document.getElementById("detUkuran").innerText = ukuran;
             document.getElementById("detTanggal").innerText = tanggal;
-            document.getElementById("detDeskripsi").innerHTML = deskripsi !== "" ? deskripsi : "<i>Tidak ada deskripsi.</i>";
+            // Deskripsi disusun dengan textContent (bukan innerHTML) agar skrip di dalam deskripsi tidak dieksekusi
+            const elDesk = document.getElementById("detDeskripsi");
+            elDesk.textContent = "";
+            if (deskripsi === "") {
+                const kosong = document.createElement("i");
+                kosong.textContent = "Tidak ada deskripsi.";
+                elDesk.appendChild(kosong);
+            } else {
+                deskripsi.split(/\r?\n/).forEach(function (baris, i) {
+                    if (i > 0) elDesk.appendChild(document.createElement("br"));
+                    elDesk.appendChild(document.createTextNode(baris));
+                });
+            }
             document.getElementById("modalDetailDokumen").classList.add("active");
         }
         function tutupDetail() { document.getElementById("modalDetailDokumen").classList.remove("active"); }

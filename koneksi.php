@@ -1,16 +1,55 @@
 <?php
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "tlpro";
+require_once __DIR__ . "/keamanan.php";
 
-$koneksi = mysqli_connect($host, $user, $pass, $db);
-
-if (!$koneksi) {
-    die("Koneksi database gagal: " . mysqli_connect_error());
+// Kredensial dibaca dari environment / config.local.php (jangan commit file itu).
+// Bawaan XAMPP (root tanpa password) hanya untuk pengembangan lokal.
+$cfg = [
+    "host" => getenv("DB_HOST") ?: "localhost",
+    "user" => getenv("DB_USER") ?: "root",
+    "pass" => getenv("DB_PASS") !== false ? getenv("DB_PASS") : "",
+    "db"   => getenv("DB_NAME") ?: "tlpro",
+];
+if (is_file(__DIR__ . "/config.local.php")) {
+    $cfg = array_merge($cfg, (array) include __DIR__ . "/config.local.php");
 }
 
+// PHP 8.1+ melempar exception saat koneksi gagal (dan membocorkan detail jika display_errors aktif),
+// jadi ditangkap di sini. Pengaturan mode galat mysqli lainnya sengaja tidak diubah.
+try {
+    $koneksi = @mysqli_connect($cfg["host"], $cfg["user"], $cfg["pass"], $cfg["db"]);
+    $galatKoneksi = $koneksi ? "" : mysqli_connect_error();
+} catch (Throwable $e) {
+    $koneksi = false;
+    $galatKoneksi = $e->getMessage();
+}
+
+if (!$koneksi) {
+    // Detail galat hanya ke log server, bukan ke layar pengguna
+    error_log("Koneksi database gagal: " . $galatKoneksi);
+    http_response_code(500);
+    die("Layanan sedang tidak tersedia. Silakan hubungi administrator.");
+}
+unset($cfg);
+
 mysqli_set_charset($koneksi, "utf8mb4");
+
+// Tabel pencatat percobaan login gagal (anti brute-force)
+mysqli_query($koneksi, "CREATE TABLE IF NOT EXISTS percobaan_login (
+    id       INT(10) NOT NULL AUTO_INCREMENT,
+    username VARCHAR(255) NOT NULL,
+    ip       VARCHAR(45) NOT NULL,
+    waktu    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_ip_waktu (ip, waktu)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// Kolom password harus cukup panjang untuk hash bcrypt (60 karakter)
+$cekPw = mysqli_query($koneksi, "SELECT CHARACTER_MAXIMUM_LENGTH AS p FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user' AND COLUMN_NAME = 'Password'");
+$barisPw = $cekPw ? mysqli_fetch_assoc($cekPw) : null;
+if ($barisPw && (int) $barisPw["p"] < 255) {
+    mysqli_query($koneksi, "ALTER TABLE `user` MODIFY `Password` VARCHAR(255) NOT NULL");
+}
 
 // Tabel riwayat versi dokumen (dibuat otomatis jika belum ada)
 // Kolom file & nama_file menyimpan "foto" file pada versi tersebut, supaya versi lama tetap bisa diunduh.
