@@ -11,7 +11,7 @@ $ukuranMaks    = 10 * 1024 * 1024; // 10 MB
 
 $id = (int) ($_GET["id"] ?? $_POST["id"] ?? 0);
 
-$stmt = mysqli_prepare($koneksi, "SELECT id_data, id_kategori, waktu, file, nama_file, jenis_file, deskripsi FROM data WHERE id_data = ?");
+$stmt = mysqli_prepare($koneksi, "SELECT id_data, waktu, file, nama_file, jenis_file, deskripsi FROM data WHERE id_data = ?");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
 $dok = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -69,12 +69,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["aksi"] ?? "") === "hapus_v
 $namaLama      = pathinfo($dok["nama_file"], PATHINFO_FILENAME);
 $ekstensiLama  = strtolower(pathinfo($dok["nama_file"], PATHINFO_EXTENSION));
 $deskripsiLama = trim($dok["deskripsi"]);
-$kategoriLama  = $dok["id_kategori"] !== null ? (int) $dok["id_kategori"] : null;
-$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
-$idKategoriSah = array_map("intval", array_column($daftarKategori, "id_kategori"));
-$namaKategoriBaru = "";
-$isiKategori = $kategoriLama;
-
 $isiNama      = $namaLama;
 $isiUnggah    = "ya";
 $isiDeskripsi = $deskripsiLama;
@@ -92,8 +86,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
     $isiNama      = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\:*?"<>|]/', "", $_POST["nama_dokumen"] ?? ""));
     $isiUnggah    = (($_POST["unggah_ulang"] ?? "tidak") === "ya") ? "ya" : "tidak";
     $isiDeskripsi = trim($_POST["deskripsi"] ?? "");
-    $isiKategori  = (int) ($_POST["id_kategori"] ?? 0);
-    $isiKategori  = in_array($isiKategori, $idKategoriSah, true) ? $isiKategori : null;
     $gantiFile    = ($isiUnggah === "ya");
 
     $ekstensiBaru = null;
@@ -127,9 +119,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
         $namaBerubah     = ($isiNama !== $namaLama);
         $fileBerubah     = $gantiFile;
         $deskBerubah     = ($isiDeskripsi !== $deskripsiLama);
-        $kategoriBerubah = ($isiKategori !== $kategoriLama);
-
-        if (!$namaBerubah && !$fileBerubah && !$deskBerubah && !$kategoriBerubah) {
+        if (!$namaBerubah && !$fileBerubah && !$deskBerubah) {
             $pesanError = "Tidak ada perubahan yang perlu disimpan.";
         }
     }
@@ -163,11 +153,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
             if ($namaBerubah) $bagian[] = "mengubah nama dokumen menjadi \"" . $isiNama . "\"";
             if ($fileBerubah) $bagian[] = ($ekstensiBaru !== $ekstensiLama) ? "mengganti file" : "mengganti file dengan versi baru";
             if ($deskBerubah) $bagian[] = "memperbarui deskripsi";
-            if ($kategoriBerubah) {
-                $namaKat = "";
-                foreach ($daftarKategori as $k) { if ((int) $k["id_kategori"] === $isiKategori) $namaKat = $k["nama_kategori"]; }
-                $bagian[] = $isiKategori === null ? "menghapus kategori" : "mengubah kategori menjadi \"" . $namaKat . "\"";
-            }
             $keterangan = susun_kalimat($bagian);
 
             $q = mysqli_prepare($koneksi, "SELECT COUNT(*), COALESCE(MAX(CAST(SUBSTRING(versi, 4) AS UNSIGNED)), 0) FROM versi_dokumen WHERE id_data = ?");
@@ -185,8 +170,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["nama_dokumen"])) {
                 // Nomor berikutnya = minor terbesar + 1 (aman walau ada versi yang pernah dihapus)
                 $versiBaru = "v1." . ($minorTerbesar + 1);
 
-                $up = mysqli_prepare($koneksi, "UPDATE data SET file = ?, nama_file = ?, jenis_file = ?, deskripsi = ?, id_kategori = ? WHERE id_data = ?");
-                mysqli_stmt_bind_param($up, "ssssii", $fileBaruDisk, $namaFileBaru, $jenisBaru, $isiDeskripsi, $isiKategori, $id);
+                $up = mysqli_prepare($koneksi, "UPDATE data SET file = ?, nama_file = ?, jenis_file = ?, deskripsi = ? WHERE id_data = ?");
+                mysqli_stmt_bind_param($up, "ssssi", $fileBaruDisk, $namaFileBaru, $jenisBaru, $isiDeskripsi, $id);
                 mysqli_stmt_execute($up);
                 mysqli_stmt_close($up);
 
@@ -300,16 +285,6 @@ include "includes/header.php";
                                 <input type="file" name="berkas" id="berkas" class="input-tersembunyi">
                                 <label for="berkas" class="pilih-file-link">Pilih File</label>
                             </div>
-                        </div>
-
-                        <div class="grup">
-                            <label class="judul-isian" for="id_kategori">Kategori</label>
-                            <select id="id_kategori" name="id_kategori" class="isian">
-                                <option value="">-- Tanpa kategori --</option>
-                                <?php foreach ($daftarKategori as $k): ?>
-                                    <option value="<?= (int) $k["id_kategori"] ?>" <?= ((int) $k["id_kategori"] === $isiKategori) ? "selected" : "" ?>><?= htmlspecialchars($k["nama_kategori"]) ?></option>
-                                <?php endforeach; ?>
-                            </select>
                         </div>
 
                         <div class="grup">

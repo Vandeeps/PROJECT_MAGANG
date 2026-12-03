@@ -65,14 +65,9 @@ $keyword       = trim($_GET['keyword'] ?? '');
 $tanggalDari   = $_GET['tanggal_dari'] ?? '';
 $tanggalSampai = $_GET['tanggal_sampai'] ?? '';
 $tipeFile      = strtolower(trim($_GET['tipe_file'] ?? ''));
-
-$daftarKategori = mysqli_fetch_all(mysqli_query($koneksi, "SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori"), MYSQLI_ASSOC);
-$kategoriFilter = (int) ($_GET['id_kategori'] ?? 0);
-
 $sql = "SELECT data.id_data, data.waktu, data.file, data.nama_file, data.jenis_file, data.deskripsi,
-               kategori.nama_kategori, `user`.username AS pemilik
+`user`.username AS pemilik
         FROM data
-        LEFT JOIN kategori ON kategori.id_kategori = data.id_kategori
         LEFT JOIN `user` ON `user`.id_user = data.id_user
         WHERE 1=1";
 $params = [];
@@ -104,12 +99,6 @@ if ($tipeFile !== '') {
     $params[] = "%." . $tipeFile;
     $params[] = "%." . $tipeFile;
     $types  .= "sss";
-}
-
-if ($kategoriFilter > 0) {
-    $sql .= " AND data.id_kategori = ?";
-    $params[] = $kategoriFilter;
-    $types  .= "i";
 }
 
 $sql .= " ORDER BY data.waktu DESC";
@@ -160,7 +149,6 @@ include "includes/header.php";
                             <tr>
                                 <th>Nama Dokumen</th>
                                 <th>Tipe</th>
-                                <th>Kategori</th>
                                 <th>Deskripsi</th>
                                 <th>Tanggal</th>
                                 <th>Pemilik</th>
@@ -169,7 +157,7 @@ include "includes/header.php";
                         </thead>
                         <tbody>
                             <?php if (mysqli_num_rows($hasil) === 0): ?>
-                                <tr><td colspan="7" style="text-align: center;">Tidak ada dokumen yang ditemukan sesuai filter/pencarian.</td></tr>
+                                <tr><td colspan="6" style="text-align: center;">Tidak ada dokumen yang ditemukan sesuai filter/pencarian.</td></tr>
                             <?php else: while ($d = mysqli_fetch_assoc($hasil)): 
                                 $filePath = __DIR__ . "/uploads/" . $d["file"];
                                 $ukuranFormatted = "Tidak diketahui";
@@ -188,7 +176,6 @@ include "includes/header.php";
                                 <tr>
                                     <td><?= htmlspecialchars($d["nama_file"]) ?></td>
                                     <td><?= htmlspecialchars($d["jenis_file"]) ?></td>
-                                    <td><?= htmlspecialchars($d["nama_kategori"] ?? "-") ?></td>
                                     <td><?= htmlspecialchars($deskripsiPendek !== "" ? $deskripsiPendek : "-") ?></td>
                                     <td><?= date("d/m/Y", strtotime($d["waktu"])) ?></td>
                                     <td><?= htmlspecialchars($d["pemilik"] ?? "-") ?></td>
@@ -246,15 +233,6 @@ include "includes/header.php";
                             <option value="">-- Semua Ekstensi --</option>
                             <?php foreach ($ekstensiBoleh as $ekstensi): ?>
                                 <option value="<?= $ekstensi ?>" <?= ($tipeFile === $ekstensi) ? 'selected' : '' ?>><?= strtoupper($ekstensi) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div style="margin-bottom: 10px;">
-                        <label style="display: block; font-weight: 600; margin-bottom: 4px;">Kategori:</label>
-                        <select name="id_kategori" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-                            <option value="">-- Semua Kategori --</option>
-                            <?php foreach ($daftarKategori as $k): ?>
-                                <option value="<?= (int) $k["id_kategori"] ?>" <?= ($kategoriFilter === (int) $k["id_kategori"]) ? 'selected' : '' ?>><?= htmlspecialchars($k["nama_kategori"]) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

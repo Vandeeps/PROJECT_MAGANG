@@ -1133,3 +1133,127 @@ body.dark-mode code.pw-text {
     right: auto;
     width: 190px;
 }
+
+
+
+/* ==========================================
+   TOMBOL LIST USER - MODAL PENGATURAN
+   ========================================== */
+
+/* Admin: tombol aktif */
+.btn-list-user {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    background: #333333;
+    color: #ffffff !important;
+    text-align: center;
+    text-decoration: none;
+    font-size: 13px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.btn-list-user:hover {
+    background: #4a4a4a;
+    color: #ffffff !important;
+}
+
+/* Non-admin: tombol nonaktif, tetap terbaca */
+.btn-list-user-disabled {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    background: #e0e0e0;
+    color: #555555 !important;
+    text-align: center;
+    font-size: 13px;
+    cursor: not-allowed;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Dark mode */
+body.dark-mode .btn-list-user {
+    background: #e31b23 !important;
+    border-color: #e31b23 !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .btn-list-user:hover {
+    background: #bd171d !important;
+    border-color: #bd171d !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .btn-list-user-disabled {
+    background: #343a40 !important;
+    border: 1px solid #59616d !important;
+    color: #f1f5f9 !important;
+}
+
+/* ==========================================
+   PERBAIKAN LIST USER PADA MODAL PENGATURAN
+   Mengikuti HTML sidebar yang menggunakan inline style.
+   ========================================== */
+
+/* Pastikan tombol admin tetap terbaca dan aktif */
+#modalPengaturan a[href="kelola_user.php"] {
+    color: #ffffff !important;
+    background-color: #333333 !important;
+}
+
+/* Pastikan label non-admin tetap terbaca pada tema terang */
+#modalPengaturan span[aria-disabled="true"] {
+    color: #555555 !important;
+    background-color: #e0e0e0 !important;
+}
+
+/* Tema gelap: latar dibuat gelap dan teks dibuat terang.
+   Selector dibuat lebih spesifik agar menang dari aturan global
+   body.dark-mode span/div/a yang menggunakan !important. */
+body.dark-mode #modalPengaturan span[aria-disabled="true"] {
+    color: #f8fafc !important;
+    background-color: #343a40 !important;
+    border: 1px solid #59616d !important;
+}
+
+/* Admin tetap aktif dan kontras pada tema gelap */
+body.dark-mode #modalPengaturan a[href="kelola_user.php"] {
+    color: #ffffff !important;
+    background-color: #b91c1c !important;
+    border: 1px solid #dc2626 !important;
+}
+
+body.dark-mode #modalPengaturan a[href="kelola_user.php"]:hover {
+    background-color: #991b1b !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .file-info-display {
+    background-color: #2d3748 !important;
+    color: #f1f5f9 !important;
+    border: 1px solid #4a5568 !important;
+}
+
+body.dark-mode .file-info-display span,
+body.dark-mode .file-info-display strong {
+    color: #f1f5f9 !important;
+}
+
+/* Deskripsi Dokumen - Dark Mode */
+body.dark-mode #detDeskripsi {
+    background-color: #2d3748 !important;
+    color: #f1f5f9 !important;
+    border: 1px solid #4a5568 !important;
+}
+
+/* Jika deskripsi memiliki elemen tambahan */
+body.dark-mode #detDeskripsi i,
+body.dark-mode #detDeskripsi span,
+body.dark-mode #detDeskripsi strong {
+    color: #f1f5f9 !important;
+}
