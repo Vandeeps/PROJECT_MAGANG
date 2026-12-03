@@ -3,14 +3,13 @@ require_once __DIR__ . "/keamanan.php";
 mulai_sesi_aman();
 include "koneksi.php";
 
-// Sudah login? langsung ke beranda
 if (!empty($_SESSION["id_user"])) {
     header("Location: index.php");
     exit;
 }
 
-$pesanError  = "";
-$pesanInfo   = "";
+$pesanError = "";
+$pesanInfo = "";
 $usernameIsi = "";
 
 if (($_GET["status"] ?? "") === "kedaluwarsa") {
@@ -19,36 +18,38 @@ if (($_GET["status"] ?? "") === "kedaluwarsa") {
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $usernameIsi = trim($_POST["username"] ?? "");
-    $password    = $_POST["password"] ?? "";
-    $ip          = ip_klien();
+    $password = $_POST["password"] ?? "";
+    $ip = ip_klien();
 
-    if (!csrf_valid($_POST["csrf"] ?? "")) {
+    $sisaMenit = login_diblokir($koneksi, $usernameIsi, $ip);
+
+    if ($sisaMenit > 0) {
+        $pesanError = "Terlalu banyak percobaan gagal. Login diblokir sementara. Coba lagi sekitar "
+            . $sisaMenit . " menit lagi.";
+    } elseif (!csrf_valid($_POST["csrf"] ?? "")) {
         $pesanError = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
     } elseif ($usernameIsi === "" || $password === "") {
         $pesanError = "Username dan password wajib diisi.";
     } elseif (mb_strlen($usernameIsi) > 50 || strlen($password) > 1024) {
         $pesanError = "Username atau password salah.";
-    } elseif (($sisaMenit = login_diblokir($koneksi, $usernameIsi, $ip)) > 0) {
-        $pesanError = "Terlalu banyak percobaan gagal. Coba lagi sekitar " . $sisaMenit . " menit lagi.";
     } else {
         $stmt = mysqli_prepare($koneksi, "SELECT id_user, username, Password FROM user WHERE username = ? LIMIT 1");
         mysqli_stmt_bind_param($stmt, "s", $usernameIsi);
         mysqli_stmt_execute($stmt);
         $hasil = mysqli_stmt_get_result($stmt);
-        $user  = mysqli_fetch_assoc($hasil);
+        $user = mysqli_fetch_assoc($hasil);
         mysqli_stmt_close($stmt);
 
         $cocok = false;
         $perluSimpanUlang = false;
+
         if ($user) {
             $cocok = verifikasi_password($password, $user["Password"], $perluSimpanUlang);
         } else {
-            // Username tidak ada: tetap hitung hash agar waktu respons sama (cegah user enumeration)
             password_verify($password, HASH_PENGECOH);
         }
 
         if ($cocok) {
-            // Upgrade otomatis: password lama (teks biasa) diganti hash saat login berhasil
             if ($perluSimpanUlang) {
                 $hashBaru = hash_password($password);
                 $upd = mysqli_prepare($koneksi, "UPDATE user SET Password = ? WHERE id_user = ?");
@@ -56,9 +57,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 mysqli_stmt_execute($upd);
                 mysqli_stmt_close($upd);
             }
+
             bersihkan_gagal_login($koneksi, $usernameIsi, $ip);
             tandai_login_berhasil($user["id_user"], $user["username"]);
-
             catat_riwayat($koneksi, "Masuk ke sistem");
 
             header("Location: index.php");
@@ -66,8 +67,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         catat_gagal_login($koneksi, $usernameIsi, $ip);
-        // Pesan sengaja disamakan agar tidak membocorkan apakah username ada atau tidak
         $pesanError = "Username atau password salah.";
+
+        $sisaMenit = login_diblokir($koneksi, $usernameIsi, $ip);
+        if ($sisaMenit > 0) {
+            $pesanError = "Terlalu banyak percobaan gagal. Login diblokir sementara. Coba lagi sekitar "
+                . $sisaMenit . " menit lagi.";
+        }
     }
 }
 ?>
@@ -81,7 +87,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <link rel="stylesheet" href="css/login.css?v=<?php echo time(); ?>">
 </head>
 <body class="login-page">
-
     <header class="login-header">
         <img src="img/logo-telkom-light.png" alt="Logo Telkom Property" class="login-logo">
         <a href="#" class="login-link-utama">Website Utama</a>
@@ -115,6 +120,5 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <p class="login-bantuan">Lupa password? Hubungi administrator.</p>
         </section>
     </main>
-
 </body>
 </html>
